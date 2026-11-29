@@ -594,3 +594,15 @@ public management.html contract. Pair with CPA v8.1.6; host deployment precedes
 static refresh. No provider accounts, OAuth grants or quota writes are exercised by
 synthetic verification. Artifact, browser, latest-head review and production checks
 remain separate evidence and must not be inferred from this candidate record.
+
+## DEC-20261128-022: Drop the CPAMC-F003 dependency on the removed Codex Invite plugin
+
+Status: `decided`. Registry-only change; no code or release behavior changes.
+
+The Codex Invite plugin (`aiman-labs/ergouzi-cpa-plugin-codex-invite`,
+INVITE-F001) stopped maintenance on 2026-11-04; on 2026-11-29 it was removed
+from production CPA together with its plugin store source, and its repository
+was archived. CPAMC-F003 therefore no longer declares a dependency on it.
+Source-aware plugin identity stays protected by the existing CPAMC-F003
+invariant that the same plugin ID from different sources remains
+distinguishable; the plugin store now lists only the official source.

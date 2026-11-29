@@ -93,13 +93,7 @@
       "docs": [
         "docs/upstream-sync/conflict-decisions.md"
       ],
-      "dependencies": [
-        {
-          "repository": "ergouzi-cpa-plugin-codex-invite",
-          "feature": "INVITE-F001",
-          "contract": "Resolve codex-invite by registry/source and version, not ID alone; consume the public fork registry and archive."
-        }
-      ],
+      "dependencies": [],
       "upstream_sync": {
         "baseline": "v1.28.0",
         "baseline_sha": "3d893ec88938c3ceef200a15be6af8cf972564b3",
