@@ -64,6 +64,10 @@ export function validateRegistry(registry, files) {
       if (!Array.isArray(f[key]) || !f[key].length || f[key].some(v => typeof v !== 'string' || !v.trim()))
         errors.push(`${id}: ${key} must be a nonempty string array`);
     }
+    // Optional: production steps beyond replacing the image (Compose, env, private assets, manual migration).
+    if (f.deployment !== undefined &&
+        (!Array.isArray(f.deployment) || !f.deployment.length || f.deployment.some(v => typeof v !== 'string' || !v.trim())))
+      errors.push(`${id}: deployment must be a nonempty string array when present`);
     for (const p of array(f.paths)) {
       if (!safeRelative(p) || ['*', '**', '**/*'].includes(p)) errors.push(`${id}: invalid path: ${p}`);
       else if (f.state === 'implemented' && !files.some(file => matches(file, p)))
