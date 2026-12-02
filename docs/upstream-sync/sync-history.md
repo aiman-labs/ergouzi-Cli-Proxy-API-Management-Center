@@ -1,5 +1,14 @@
 # Sync History
 
+## 2026-12-02 v1.29.3-ergouzi.1 released (production not deployed)
+
+- PR38 merged as `4bb11ee830a9e628019d917ac2d16f445fa6de73`; tree `d92197ee48f115fa7527de8a4604fbbadb0c5593` equals reviewed candidate `b223a9ebcd05e83d055697e561ca3dc2541478c6`. Latest-head Codex review completed without findings, no inline threads; remote verify and feature-contract checks passed.
+- Annotated tag and matching [GitHub Release](https://github.com/aiman-labs/ergouzi-Cli-Proxy-API-Management-Center/releases/tag/v1.29.3-ergouzi.1) published from validated main. Workflow46912797029 succeeded with Bun1.4.3 and exact version injection.
+- Public `management.html`: 4,239,460 bytes, SHA256 `8d8793aa5fce695ab2292b29579cd4b6ba6f038c23cef3acb0f474dce57bb5be`. Anonymous download, GitHub digest and local formal build match; version marker and single-file contract verified.
+- Candidate validation: 2710 tests passed, 7 optional browser-harness tests skipped; type/build passed, lint zero errors/eight warnings. Independent focused review, import connection-switch/Home preview regressions and real local empty-account pairing passed. See DEC-20261202-023 and the candidate entry for limits.
+- Internal release receipt was sent and read back; private Ops owns its message ID and operational handoff. This operation did not access or deploy production. Use compatible CPA v8.1.11 before a separately authorized static refresh; preserve the previous panel and pause auto-update for rollback. Real-provider writes and sustained load remain unverified.
+
+
 ## 2026-12-02 upstream v1.29.3 candidate (W-093)
 
 - Official baseline: `v1.29.2` / `3866a16878b04c19627ef0db06a33f5cd79878cf`; fixed target: `v1.29.3` / `7e7f17f4953224cbd54953e0b6d1899f8a96bc0a`.
