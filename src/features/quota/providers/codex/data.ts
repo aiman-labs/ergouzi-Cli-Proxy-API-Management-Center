@@ -525,7 +525,7 @@ const consumeCodexRateLimitResetCredit = async (
   return authIndex;
 };
 
-const resetCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQuotaData> => {
+const resetCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQuotaState> => {
   const assertConnection = guardConfigConnection();
   const authIndex = await consumeCodexRateLimitResetCredit(file, t);
   try {
@@ -538,9 +538,25 @@ const resetCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
     }
   } catch {
     // Redemption already succeeded: direct the operator to the existing clear action.
-    throw new Error(t('codex_quota.reset_cooldown_failed'));
+    return CODEX_CONFIG.buildErrorState(t('codex_quota.reset_cooldown_failed'));
   }
-  return fetchCodexQuota(file, t);
+  try {
+    const data = await fetchCodexQuota(file, t);
+    assertConnection();
+    const credits = await fetchCodexResetCredits(authIndex, buildCodexRequestHeader(file), t);
+    assertConnection();
+    if (!credits.error) return CODEX_CONFIG.buildSuccessState({
+      ...data,
+      rateLimitResetCreditsAvailableCount: credits.availableCount,
+      rateLimitResetCreditsApplicableAvailableCount: credits.applicableAvailableCount,
+      rateLimitResetCredits: credits.credits,
+      rateLimitResetCreditsLoaded: true,
+      rateLimitResetCreditsError: '',
+    });
+  } catch {
+    // The credit was spent; only the read should be retried.
+  }
+  return CODEX_CONFIG.buildErrorState(t('codex_quota.reset_refresh_failed'));
 };
 
 export const CODEX_CONFIG: QuotaProviderData<CodexQuotaState, CodexQuotaData> = {

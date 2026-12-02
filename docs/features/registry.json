@@ -29,11 +29,11 @@
       ],
       "dependencies": [],
       "upstream_sync": {
-        "baseline": "v1.28.0",
-        "baseline_sha": "3d893ec88938c3ceef200a15be6af8cf972564b3",
-        "target": "v1.29.2",
-        "target_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
-        "decision": "DEC-20261126-021",
+        "baseline": "v1.29.2",
+        "baseline_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
+        "target": "v1.29.3",
+        "target_sha": "7e7f17f4953224cbd54953e0b6d1899f8a96bc0a",
+        "decision": "DEC-20261202-023",
         "strategy": "reconcile exact release delta with downstream invariants"
       }
     },
@@ -61,11 +61,11 @@
       ],
       "dependencies": [],
       "upstream_sync": {
-        "baseline": "v1.28.0",
-        "baseline_sha": "3d893ec88938c3ceef200a15be6af8cf972564b3",
-        "target": "v1.29.2",
-        "target_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
-        "decision": "DEC-20261126-021",
+        "baseline": "v1.29.2",
+        "baseline_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
+        "target": "v1.29.3",
+        "target_sha": "7e7f17f4953224cbd54953e0b6d1899f8a96bc0a",
+        "decision": "DEC-20261202-023",
         "strategy": "reconcile exact release delta with downstream invariants"
       }
     },
@@ -95,11 +95,11 @@
       ],
       "dependencies": [],
       "upstream_sync": {
-        "baseline": "v1.28.0",
-        "baseline_sha": "3d893ec88938c3ceef200a15be6af8cf972564b3",
-        "target": "v1.29.2",
-        "target_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
-        "decision": "DEC-20261126-021",
+        "baseline": "v1.29.2",
+        "baseline_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
+        "target": "v1.29.3",
+        "target_sha": "7e7f17f4953224cbd54953e0b6d1899f8a96bc0a",
+        "decision": "DEC-20261202-023",
         "strategy": "reconcile exact release delta with downstream invariants"
       }
     },
@@ -133,11 +133,11 @@
         }
       ],
       "upstream_sync": {
-        "baseline": "v1.28.0",
-        "baseline_sha": "3d893ec88938c3ceef200a15be6af8cf972564b3",
-        "target": "v1.29.2",
-        "target_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
-        "decision": "DEC-20261126-021",
+        "baseline": "v1.29.2",
+        "baseline_sha": "3866a16878b04c19627ef0db06a33f5cd79878cf",
+        "target": "v1.29.3",
+        "target_sha": "7e7f17f4953224cbd54953e0b6d1899f8a96bc0a",
+        "decision": "DEC-20261202-023",
         "strategy": "reconcile exact release delta with downstream invariants"
       }
     }

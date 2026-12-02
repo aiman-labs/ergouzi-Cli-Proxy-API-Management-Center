@@ -1,5 +1,16 @@
 # Sync History
 
+## 2026-12-02 upstream v1.29.3 candidate (W-093)
+
+- Official baseline: `v1.29.2` / `3866a16878b04c19627ef0db06a33f5cd79878cf`; fixed target: `v1.29.3` / `7e7f17f4953224cbd54953e0b6d1899f8a96bc0a`.
+- Complete release delta: 47 commits / 104 paths; binary-safe three-way application onto the previously squash-integrated product main. No unreleased upstream commits are included.
+- Decision: `DEC-20261202-023`; all four hybrid feature records reconciled. Initial compile, fixture and lifecycle integration failures were corrected rather than counted as passes.
+- Pinned Bun1.4.3 complete `bun run verify`: 2710 pass, 7 optional browser-harness skips, zero failures; type-check and single-file build passed; lint has zero errors and eight warnings (six existing test any annotations and two upstream effect-cleanup warnings). Independent focused review passed 173 tests and found no P0/P1. Added import-transform connection-switch and Home streamed-preview routing regressions.
+- Real loopback browser pairing with the CPA candidate passed login, providers, credentials, quota, config, logs and plugins using an empty account pool; screenshot inspected. Two initial waits used incorrect UI labels/selectors and timed out; subsequent actual page readbacks confirmed loaded controls. No real provider calls or optional browser-harness equivalence is claimed.
+- Feature-contract check against origin/main and exact upstream endpoints passed. Latest-head remote review, merge and immutable release remain separate gates. No production access or deployment is authorized by this record.
+- Pair the compatible CPA host before refreshing CPAMC. Preserve configuration, account files and plugin state; retain the previous immutable host/panel for recovery. Provider inference/OAuth writes and production acceptance are not claimed by local empty-account checks.
+
+
 ## 2026-11-26 v1.29.2-ergouzi.1 released
 
 - PR36 merged as `b2f0da525ed39b7558fdd037845f7d09a585129b`; tree `39f634c02333e564f237cef4537d94f2ffb689d5` equals the tested candidate. Latest-head Codex review completed with no findings; remote verify and feature-contract checks passed.

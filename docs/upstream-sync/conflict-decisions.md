@@ -606,3 +606,34 @@ was archived. CPAMC-F003 therefore no longer declares a dependency on it.
 Source-aware plugin identity stays protected by the existing CPAMC-F003
 invariant that the same plugin ID from different sources remains
 distinguishable; the plugin store now lists only the official source.
+
+## DEC-20261202-023: Reconcile upstream v1.29.3 with protected behavior
+
+Status: decided. Exact official delta: `v1.29.2` / `3866a16878b04c19627ef0db06a33f5cd79878cf` to `v1.29.3` / `7e7f17f4953224cbd54953e0b6d1899f8a96bc0a`.
+
+Adopt upstream connection-revision, conditional ETag writes, bounded log previews
+and timestamp-aligned dashboard buckets while preserving fork v8/Home behavior.
+Auth deletion captures only the currently filtered selectable names, never a
+wildcard delete-all request; retain current-page selection and all fork filters.
+Import transformations retain options and check connection identity before upload,
+after the upload response and after list refresh.
+
+Provider edits remain inside the fresh-snapshot conditional mutation. Splitting a
+middle credential keeps its original position, sibling order, inherited settings
+and unknown fields. Keep Home runtime metadata and home_ip for abortable streamed
+log previews, with the upstream 2 MiB limit. Dashboard alignment retains provider,
+endpoint and key deduplication. Quota page refresh and all-credential refresh stay
+separate actions; keep lazy reset-credit loading and refresh credits after an
+explicit successful reset. Preserve single-file management.html and hash routing.
+
+The upstream optional browser test skips remain explicit; local browser/API
+checks are separately recorded and do not claim real provider or production
+acceptance. Pair with CPA v8.1.11 before production panel refresh.
+
+Classification of checker-reported unregistered upstream surfaces: provider auth,
+catalog/session routing, SDK protocol/ABI types and general management/layout,
+storage, localization and diagnostics remain inherited upstream behavior. They
+are not new downstream-origin features. Cross-cutting auth/plugin/payload/config
+invariants above apply where those inherited paths interact with protected
+clusters; the full release delta and complete regression suite cover the broader
+integration. No new downstream feature ID or business root is introduced.

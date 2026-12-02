@@ -313,8 +313,8 @@ const cleanModelTestFields = (value: Record<string, unknown>) => {
 const putGroups = (
   family: ProviderFamily,
   groups: Record<string, unknown>[],
-  etag?: string,
-  client = apiClient
+  etag: string,
+  client: typeof apiClient
 ) =>
   client.put(
     `/config/api-keys/${family}`,
@@ -324,7 +324,7 @@ const putGroups = (
         isRecord(key) ? cleanModelTestFields(key) : key
       ),
     })),
-    etag ? { headers: { 'If-Match': etag } } : undefined
+    { headers: { 'If-Match': etag } }
   );
 
 /** Locate by persisted snapshot, never by flattened row index. Refuse ambiguous duplicates. */
@@ -478,11 +478,10 @@ const uniqueGroupName = (family: ProviderFamily, groups: Record<string, unknown>
   return `${family}-${number}`;
 };
 const createKey = async (family: ProviderFamily, config: KeyConfig) => {
-  const groups = await getGroups(family);
   const payload = keySerializer(family)(config);
   const baseUrl = payload['base-url'];
   delete payload['base-url'];
-  await putGroups(family, [
+  await mutateProviderGroups(family, (groups) => [
     ...groups,
     {
       name: uniqueGroupName(family, groups),
@@ -533,7 +532,8 @@ const updateKey = async (
   baseUrl: string | undefined,
   config: KeyConfig
 ) => {
-  const groups = await getGroups(family);
+  let groupIndex = -1;
+  const groups = await mutateProviderGroups(family, (groups) => {
   const source = config.source ?? findKeySource(family, groups, apiKey, baseUrl);
   const index = locateProviderGroup(groups, source);
   const group = groups[index];
@@ -596,8 +596,9 @@ const updateKey = async (
   } else {
     groups[index] = { ...nextGroup, keys };
   }
-  await putGroups(family, groups);
-  const groupIndex = baseUrlChanged && keys.length > 1 && keyIndex > 0 ? index + 1 : index;
+  groupIndex = baseUrlChanged && keys.length > 1 && keyIndex > 0 ? index + 1 : index;
+    return groups;
+  });
   return { groups, groupIndex, group: groups[groupIndex] };
 };
 const deleteKey = async (
@@ -606,19 +607,22 @@ const deleteKey = async (
   baseUrl?: string,
   expected?: ProviderSource
 ) => {
-  const groups = await getGroups(family);
-  const source = expected ?? findKeySource(family, groups, apiKey, baseUrl);
-  const index = locateProviderGroup(groups, source);
-  const originalKeys = source.group.keys;
-  if (source.keyIndex === undefined || !Array.isArray(originalKeys)) throw conflict();
-  const keys = groups[index].keys as unknown[];
-  const matches = equal(groups[index], source.group)
-    ? [source.keyIndex]
-    : keys.flatMap((key, i) => (equal(key, originalKeys[source.keyIndex!]) ? [i] : []));
-  if (matches.length !== 1) throw conflict();
-  groups[index] = { ...groups[index], keys: keys.filter((_, i) => i !== matches[0]) };
-  await putGroups(family, groups);
-  return { groups, groupIndex: index, group: groups[index] };
+  let groupIndex = -1;
+  const groups = await mutateProviderGroups(family, (current) => {
+    const source = expected ?? findKeySource(family, current, apiKey, baseUrl);
+    const index = locateProviderGroup(current, source);
+    const originalKeys = source.group.keys;
+    if (source.keyIndex === undefined || !Array.isArray(originalKeys)) throw conflict();
+    const keys = current[index].keys as unknown[];
+    const matches = equal(current[index], source.group)
+      ? [source.keyIndex]
+      : keys.flatMap((key, i) => (equal(key, originalKeys[source.keyIndex!]) ? [i] : []));
+    if (matches.length !== 1) throw conflict();
+    current[index] = { ...current[index], keys: keys.filter((_, i) => i !== matches[0]) };
+    groupIndex = index;
+    return current;
+  });
+  return { groups, groupIndex, group: groups[groupIndex] };
 };
 const serializeOpenAIGroup = serializeOpenAIProvider;
 const findOpenAISource = (groups: Record<string, unknown>[], source?: ProviderSource): number => {
@@ -628,8 +632,8 @@ const findOpenAISource = (groups: Record<string, unknown>[], source?: ProviderSo
 
 // All group editor operations replace a family list, never an array index path. Bind the
 // write to the exact config bytes just read so even a change after snapshot matching is safe.
-const mutateNativeGroups = async (
-  family: NativeProviderFamily,
+const mutateProviderGroups = async (
+  family: ProviderFamily,
   change: (groups: Record<string, unknown>[]) => Record<string, unknown>[]
 ) => {
   const assertConnection = guardProviderConnection();
@@ -657,7 +661,7 @@ async function changeSingleNativeGroup(
   update: (group: Record<string, unknown>) => Record<string, unknown>
 ) {
   let groupIndex = -1;
-  const groups = await mutateNativeGroups(family, (current) => {
+  const groups = await mutateProviderGroups(family, (current) => {
     groupIndex = nativeGroupIndex(current, source);
     current[groupIndex] = update(current[groupIndex]);
     return current;
@@ -702,7 +706,7 @@ async function saveNativeConnection(
   allDisabled?: boolean
 ) {
   let groupIndex = -1;
-  const groups = await mutateNativeGroups(family, (current) => {
+  const groups = await mutateProviderGroups(family, (current) => {
     groupIndex = source ? nativeGroupIndex(current, source) : current.length;
     const group = source ? current[groupIndex] : { keys: [] };
     const rawKeys = group.keys as unknown[];
@@ -762,7 +766,7 @@ export const providersApi = {
     firstApiKey?: string
   ) => {
     const keys = firstApiKey?.trim() ? [{ 'api-key': firstApiKey.trim() }] : [];
-    const groups = await mutateNativeGroups(family, (current) => [
+    const groups = await mutateProviderGroups(family, (current) => [
       ...current,
       replaceNativeGroupSettings({ keys }, settings),
     ]);
@@ -776,7 +780,7 @@ export const providersApi = {
   ) =>
     changeSingleNativeGroup(family, source, (group) => replaceNativeGroupSettings(group, settings)),
   createNativeGroup: (family: NativeProviderFamily, config: NativeProviderGroupConfig) =>
-    mutateNativeGroups(family, (groups) => [
+    mutateProviderGroups(family, (groups) => [
       ...groups,
       { ...serializeNativeGroup(config, keySerializer(family)), keys: [] },
     ]),
@@ -785,7 +789,7 @@ export const providersApi = {
     source: ProviderSource,
     config: NativeProviderGroupConfig
   ) =>
-    mutateNativeGroups(family, (groups) => {
+    mutateProviderGroups(family, (groups) => {
       const index = nativeGroupIndex(groups, source);
       const group = groups[index];
       const original = normalizeNativeProviderGroup(group);
@@ -815,7 +819,7 @@ export const providersApi = {
       applyNativeDisabled(group, { all: disabled })
     ),
   deleteNativeGroup: (family: NativeProviderFamily, source: ProviderSource) =>
-    mutateNativeGroups(family, (groups) => {
+    mutateProviderGroups(family, (groups) => {
       const index = nativeGroupIndex(groups, source);
       return groups.filter((_, i) => i !== index);
     }),
@@ -876,64 +880,66 @@ export const providersApi = {
     ) as OpenAIProviderConfig[];
   },
   async createOpenAIProvider(config: OpenAIProviderConfig) {
-    const groups = await getGroups('openai-compatibility');
-    await putGroups('openai-compatibility', [...groups, serializeOpenAIGroup(config)]);
+    await mutateProviderGroups('openai-compatibility', (groups) => [
+      ...groups,
+      serializeOpenAIGroup(config),
+    ]);
   },
   async updateOpenAIProvider(_name: string, _index: number, config: OpenAIProviderConfig) {
-    const groups = await getGroups('openai-compatibility');
-    const index = findOpenAISource(groups, config.source);
-    const original = (
-      normalizeProviderGroups([groups[index]], 'openai-compatibility') as OpenAIProviderConfig[]
-    )[0];
-    const before = serializeOpenAIGroup(original);
-    const after = serializeOpenAIGroup(config);
-    const next = applyProviderChanges(groups[index], before, after);
-    applyPolicyIntent(next, groups[index], config, after);
-    preserveModelMetadata(
-      next,
-      groups[index].models,
-      before.models,
-      after.models,
-      original.models,
-      config.models,
-      (models) => serializeModelAliases(models, true)
-    );
-    if (!equal(before.keys, after.keys)) {
-      const rawKeys = groups[index].keys as Record<string, unknown>[];
-      const used = new Set<number>();
-      next.keys = config.apiKeyEntries.map((entry) => {
-        // Existing form entries retain their source index; its absence means a new credential.
-        // API keys alone are not identities: the same key can use different proxies.
-        const keyIndex = entry.sourceIndex;
-        if (keyIndex === undefined) return serializeApiKeyEntry(entry);
-        if (used.has(keyIndex) || !isRecord(rawKeys[keyIndex])) throw conflict();
-        used.add(keyIndex);
-        const old = normalizeApiKeyEntry(rawKeys[keyIndex]);
-        if (!old) throw conflict();
-        const key = applyProviderChanges(
-          rawKeys[keyIndex],
-          serializeApiKeyEntry(old),
-          serializeApiKeyEntry(entry)
-        );
-        delete key['auth-index'];
-        return key;
-      });
-    }
-    groups[index] = next;
-    await putGroups('openai-compatibility', groups);
+    await mutateProviderGroups('openai-compatibility', (groups) => {
+      const index = findOpenAISource(groups, config.source);
+      const original = (
+        normalizeProviderGroups([groups[index]], 'openai-compatibility') as OpenAIProviderConfig[]
+      )[0];
+      const before = serializeOpenAIGroup(original);
+      const after = serializeOpenAIGroup(config);
+      const next = applyProviderChanges(groups[index], before, after);
+      applyPolicyIntent(next, groups[index], config, after);
+      preserveModelMetadata(
+        next,
+        groups[index].models,
+        before.models,
+        after.models,
+        original.models,
+        config.models,
+        (models) => serializeModelAliases(models, true)
+      );
+      if (!equal(before.keys, after.keys)) {
+        const rawKeys = groups[index].keys as Record<string, unknown>[];
+        const used = new Set<number>();
+        next.keys = config.apiKeyEntries.map((entry) => {
+          // Existing form entries retain their source index; its absence means a new credential.
+          // API keys alone are not identities: the same key can use different proxies.
+          const keyIndex = entry.sourceIndex;
+          if (keyIndex === undefined) return serializeApiKeyEntry(entry);
+          if (used.has(keyIndex) || !isRecord(rawKeys[keyIndex])) throw conflict();
+          used.add(keyIndex);
+          const old = normalizeApiKeyEntry(rawKeys[keyIndex]);
+          if (!old) throw conflict();
+          const key = applyProviderChanges(
+            rawKeys[keyIndex],
+            serializeApiKeyEntry(old),
+            serializeApiKeyEntry(entry)
+          );
+          delete key['auth-index'];
+          return key;
+        });
+      }
+      groups[index] = next;
+      return groups;
+    });
   },
   async updateOpenAIProviderDisabled(_index: number, disabled: boolean, source?: ProviderSource) {
-    const groups = await getGroups('openai-compatibility');
-    const index = findOpenAISource(groups, source);
-    groups[index] = { ...groups[index], disabled };
-    await putGroups('openai-compatibility', groups);
+    await mutateProviderGroups('openai-compatibility', (groups) => {
+      const index = findOpenAISource(groups, source);
+      groups[index] = { ...groups[index], disabled };
+      return groups;
+    });
   },
   async deleteOpenAIProvider(_index: number, source?: ProviderSource) {
-    const groups = await getGroups('openai-compatibility');
-    const index = findOpenAISource(groups, source);
-    await putGroups(
-      'openai-compatibility',
-      groups.filter((_, i) => i !== index)
-    );
+    await mutateProviderGroups('openai-compatibility', (groups) => {
+      const index = findOpenAISource(groups, source);
+      return groups.filter((_, i) => i !== index);
+    });
   },
 };

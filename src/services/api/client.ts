@@ -24,6 +24,8 @@ class ApiClient {
   private managementKey: string = '';
   private connectionRevision = 0;
 
+  private readonly requestRevisions = new WeakMap<AxiosRequestConfig, number>();
+
   constructor(private readonly emitEvents: () => boolean = () => true) {
     this.instance = axios.create({
       timeout: REQUEST_TIMEOUT_MS,
@@ -38,9 +40,9 @@ class ApiClient {
   /**
    * Set API configuration
    */
-  setConfig(config: ApiClientConfig): void {
+  setConfig(config: ApiClientConfig, { newSession = false } = {}): void {
     const apiBase = computeApiUrl(config.apiBase);
-    if (apiBase !== this.apiBase || config.managementKey !== this.managementKey) {
+    if (newSession || apiBase !== this.apiBase || config.managementKey !== this.managementKey) {
       this.connectionRevision += 1;
     }
     this.apiBase = apiBase;
@@ -66,6 +68,12 @@ class ApiClient {
     client.managementKey = this.managementKey;
     client.instance.defaults.timeout = this.instance.defaults.timeout;
     return client;
+  }
+
+  private canEmit(config?: AxiosRequestConfig): boolean {
+    return (
+      !!config && this.requestRevisions.get(config) === this.connectionRevision && this.emitEvents()
+    );
   }
 
   private readHeader(headers: Record<string, unknown> | undefined, keys: string[]): string | null {
@@ -126,6 +134,7 @@ class ApiClient {
     // Request interceptor
     this.instance.interceptors.request.use(
       (config) => {
+        this.requestRevisions.set(config, this.connectionRevision);
         // Set baseURL
         config.baseURL = this.apiBase;
 
@@ -136,7 +145,10 @@ class ApiClient {
 
         return config;
       },
-      (error) => Promise.reject(this.handleError(error))
+      (error) => {
+        throw this.handleError(error);
+      },
+      { synchronous: true }
     );
 
     // Response interceptor
@@ -155,14 +167,14 @@ class ApiClient {
           homeVersion || homeBuildDate ? 'home' : cpaVersion || cpaBuildDate ? 'cpa' : null;
 
         // Dispatch version updates for store consumers
-        if (this.emitEvents() && (version || buildDate || runtimeKind)) {
+        if (this.canEmit(response.config) && (version || buildDate || runtimeKind)) {
           window.dispatchEvent(
             new CustomEvent('server-version-update', {
               detail: { version: version || null, buildDate: buildDate || null, runtimeKind },
             })
           );
         }
-        if (this.emitEvents() && supportsPlugin !== null) {
+        if (this.canEmit(response.config) && supportsPlugin !== null) {
           window.dispatchEvent(
             new CustomEvent('server-plugin-support-update', {
               detail: { supportsPlugin },
@@ -192,7 +204,7 @@ class ApiClient {
       apiError.data = responseData;
 
       // Dispatch logout for unauthorized responses
-      if (this.emitEvents() && error.response?.status === 401) {
+      if (error.response?.status === 401 && this.canEmit(error.config ?? error.response.config)) {
         window.dispatchEvent(new Event('unauthorized'));
       }
 

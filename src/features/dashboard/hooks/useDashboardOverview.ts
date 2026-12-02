@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authFilesApi } from '@/services/api';
 import { useAuthStore, useConfigStore, useModelsStore } from '@/stores';
-import { useApiKeysForModels } from '@/hooks/useApiKeysForModels';
+import { useApiKeyForModels } from '@/hooks/useApiKeysForModels';
 import {
   useProviderRecentRequests,
   type ProviderRecentRequests,
 } from '@/components/providers/hooks/useProviderRecentRequests';
 import {
-  mergeRecentRequestBucketGroups,
   normalizeRecentRequestUsageEntry,
   sumRecentRequests,
-  type RecentRequestBucket,
 } from '@/utils/recentRequests';
 import { resolveAuthProvider } from '@/utils/quota';
+import { mergeTrafficSamples, type TrafficSample } from '../trafficBuckets';
 import type { Config } from '@/types';
 import type { AuthFileItem } from '@/types/authFile';
 import {
@@ -57,8 +56,8 @@ export const providerIdOfAuthFile = (file: AuthFileItem): string => {
   return normalizeDashboardProviderId(resolveAuthProvider(file));
 };
 
-const buildTrafficWindow = (bucketGroups: RecentRequestBucket[][]): TrafficWindow => {
-  const buckets = mergeRecentRequestBucketGroups(bucketGroups);
+const buildTrafficWindow = (bucketGroups: TrafficSample[]): TrafficWindow => {
+  const buckets = mergeTrafficSamples(bucketGroups);
   if (buckets.length === 0) {
     return EMPTY_TRAFFIC;
   }
@@ -95,7 +94,7 @@ const buildTrafficWindow = (bucketGroups: RecentRequestBucket[][]): TrafficWindo
 
 interface ProviderAccumulator {
   credentials: number;
-  bucketGroups: RecentRequestBucket[][];
+  bucketGroups: TrafficSample[];
 }
 
 interface ApiKeyUsageIdentities {
@@ -116,15 +115,19 @@ export const getProviderKeyCounts = (config: Config) => ({
   xai: config.xaiApiKeys?.length ?? 0,
   claude: config.claudeApiKeys?.length ?? 0,
   vertex: config.vertexApiKeys?.length ?? 0,
-  openai: config.openaiCompatibility?.length ?? 0,
+  openai:
+    config.openaiCompatibility?.reduce((sum, provider) => sum + provider.apiKeyEntries.length, 0) ??
+    0,
 });
 
 export const buildDashboardTraffic = (
   usageByProvider: ProviderRecentRequests,
-  authFiles: AuthFileItem[] | null
+  authFiles: AuthFileItem[] | null,
+  usageSampledAt = 0,
+  authSampledAt = usageSampledAt
 ): { traffic: TrafficWindow; providers: ProviderTraffic[] } => {
   const accumulators = new Map<string, ProviderAccumulator>();
-  const allBucketGroups: RecentRequestBucket[][] = [];
+  const allBucketGroups: TrafficSample[] = [];
   const apiKeyUsageByProvider = new Map<string, ApiKeyUsageIdentities>();
 
   const accumulatorFor = (providerId: string): ProviderAccumulator => {
@@ -153,8 +156,9 @@ export const buildDashboardTraffic = (
       }
       accumulator.credentials += 1;
       if (entry.recentRequests.length > 0) {
-        accumulator.bucketGroups.push(entry.recentRequests);
-        allBucketGroups.push(entry.recentRequests);
+        const sample = { buckets: entry.recentRequests, sampledAt: usageSampledAt };
+        accumulator.bucketGroups.push(sample);
+        allBucketGroups.push(sample);
       }
     });
   });
@@ -178,14 +182,15 @@ export const buildDashboardTraffic = (
     const entry = normalizeRecentRequestUsageEntry(file);
     accumulator.credentials += 1;
     if (entry.recentRequests.length > 0) {
-      accumulator.bucketGroups.push(entry.recentRequests);
-      allBucketGroups.push(entry.recentRequests);
+      const sample = { buckets: entry.recentRequests, sampledAt: authSampledAt };
+      accumulator.bucketGroups.push(sample);
+      allBucketGroups.push(sample);
     }
   });
 
   const providers = Array.from(accumulators.entries())
     .map(([id, accumulator]) => {
-      const buckets = mergeRecentRequestBucketGroups(accumulator.bucketGroups);
+      const buckets = mergeTrafficSamples(accumulator.bucketGroups);
       const { success, failure } = sumRecentRequests(buckets);
       const total = success + failure;
       return {
@@ -226,13 +231,18 @@ export function useDashboardOverview() {
   const fetchModelsFromStore = useModelsStore((state) => state.fetchModels);
 
   const connected = connectionStatus === 'connected';
-  const resolveApiKeysForModels = useApiKeysForModels();
+  const resolveApiKey = useApiKeyForModels();
 
-  const { usageByProvider, refreshRecentRequests } = useProviderRecentRequests({
+  const {
+    usageByProvider,
+    sampledAt: usageSampledAt,
+    refreshRecentRequests,
+  } = useProviderRecentRequests({
     enabled: connected,
   });
 
   const [authFiles, setAuthFiles] = useState<AuthFileItem[] | null>(null);
+  const [authSampledAt, setAuthSampledAt] = useState(0);
   const [authFilesLoading, setAuthFilesLoading] = useState(false);
   const authFilesRequestIdRef = useRef(0);
 
@@ -244,6 +254,7 @@ export function useDashboardOverview() {
       const response = await authFilesApi.list();
       if (requestId !== authFilesRequestIdRef.current) return;
       setAuthFiles(response.files);
+      setAuthSampledAt(Date.now());
     } catch {
       if (requestId !== authFilesRequestIdRef.current) return;
       setAuthFiles(null);
@@ -258,13 +269,12 @@ export function useDashboardOverview() {
     async (forceRefresh = false) => {
       if (!connected || !apiBase) return;
       try {
-        const apiKeys = await resolveApiKeysForModels();
-        await fetchModelsFromStore(apiBase, apiKeys[0], forceRefresh);
+        await fetchModelsFromStore(apiBase, resolveApiKey, forceRefresh);
       } catch {
         // A model-list failure must not block the rest of the dashboard.
       }
     },
-    [connected, apiBase, resolveApiKeysForModels, fetchModelsFromStore]
+    [connected, apiBase, resolveApiKey, fetchModelsFromStore]
   );
 
   useEffect(() => {
@@ -294,8 +304,8 @@ export function useDashboardOverview() {
   const providerKeyCounts = useMemo(() => (config ? getProviderKeyCounts(config) : null), [config]);
 
   const { traffic, providers } = useMemo(
-    () => buildDashboardTraffic(usageByProvider, authFiles),
-    [usageByProvider, authFiles]
+    () => buildDashboardTraffic(usageByProvider, authFiles, usageSampledAt, authSampledAt),
+    [usageByProvider, authFiles, usageSampledAt, authSampledAt]
   );
 
   const credentials = useMemo<CredentialHealth | null>(() => {

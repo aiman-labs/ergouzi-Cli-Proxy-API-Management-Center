@@ -1,3 +1,5 @@
+import { mockConditionalProviderWrites } from './helpers/conditionalProviderWrites';
+mockConditionalProviderWrites();
 import { afterEach, describe, expect, test } from 'bun:test';
 import { apiClient } from '../src/services/api/client';
 import { providersApi } from '../src/services/api/providers';

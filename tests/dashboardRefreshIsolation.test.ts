@@ -9,7 +9,7 @@ const source = readFileSync(
 describe('dashboard refresh isolation wiring', () => {
   test('keeps first load cacheable and forces model refresh from the manual action', () => {
     expect(source).toContain('const loadModels = useCallback(\n    async (forceRefresh = false)');
-    expect(source).toContain('fetchModelsFromStore(apiBase, apiKeys[0], forceRefresh)');
+    expect(source).toContain('fetchModelsFromStore(apiBase, resolveApiKey, forceRefresh)');
     expect(source).toContain('loadModels(true)');
   });
 

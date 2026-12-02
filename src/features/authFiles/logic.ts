@@ -3,12 +3,14 @@
 import type { AuthFileItem } from '@/types';
 import { getAuthFileRefreshKey } from './manualRefresh';
 import { isRuntimeOnlyAuthFile } from './constants';
-import type { AuthFilesEnabledFilter, AuthFilesHealthFilter } from './uiState';
+import type { AuthFilesSortMode, AuthFilesEnabledFilter, AuthFilesHealthFilter } from './uiState';
+import { sortAuthFiles } from '@/features/authFiles/sort';
 export { sortAuthFiles } from './sort';
 import { isPluginQuotaFile, resolveAuthProvider } from '@/utils/quota';
 import {
   QUOTA_PROVIDER_TYPES,
   getAuthFileStatusMessage,
+  normalizeProviderKey,
   type AuthFileQuotaFilter,
   type QuotaProviderType,
 } from './constants';
@@ -111,3 +113,22 @@ export const resolveAuthFileStatusTargets = (
         (file.disabled === true) === targetDisabled
     )
     .map(getAuthFileRefreshKey);
+export function getAuthFileListResults(
+  statusMatches: AuthFileItem[],
+  provider: string,
+  search: string,
+  sortMode: AuthFilesSortMode
+) {
+  const wildcard = buildWildcardSearch(search);
+  const matches = statusMatches.filter((file) => {
+    const type = normalizeProviderKey(String(file.type ?? file.provider ?? ''));
+    return (
+      (provider === 'all' || type === provider) && matchesAuthFileSearch(file, search, wildcard)
+    );
+  });
+  const sorted = sortAuthFiles(matches, sortMode);
+  const selectableNames = sorted
+    .filter((file) => !isRuntimeOnlyAuthFile(file))
+    .map((file) => file.name);
+  return { sorted, selectableNames };
+}
