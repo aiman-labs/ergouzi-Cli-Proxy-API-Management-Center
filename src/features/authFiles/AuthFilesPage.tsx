@@ -170,7 +170,6 @@ export function AuthFilesPage() {
     handleImportFileSelect,
     handleFileChange,
     handleDelete,
-    handleDeleteAll,
     handleDownload,
     handleManualRefresh,
     handleCooldownReset,
@@ -572,14 +571,6 @@ export function AuthFilesPage() {
     wildcardSearch,
   ]);
 
-  const hasActiveDeleteFilters =
-    normalizedFilter !== 'all' ||
-    healthFilter !== 'all' ||
-    enabledFilter !== 'all' ||
-    errorTypeFilter !== 'all' ||
-    successCountFilter !== 'all' ||
-    codexPlanFilter !== 'all' ||
-    normalizedSearch.length > 0;
   const filteredDeleteTargetNames = useMemo(
     () =>
       resolveAuthFileDeleteTargets(
@@ -876,26 +867,9 @@ export function AuthFilesPage() {
           layout={layout}
           onLayoutChange={setLayout}
           deleteLabel={deleteAllButtonLabel}
-          deleteDisabled={
-            disableControls ||
-            loading ||
-            deletingAll ||
-            (hasActiveDeleteFilters ? filteredDeleteTargetNames.length === 0 : files.length === 0)
-          }
+          deleteDisabled={disableControls || loading || deletingAll || filteredDeleteTargetNames.length === 0}
           deleteLoading={deletingAll}
-          onDelete={() =>
-            handleDeleteAll({
-              filter,
-              problemOnly,
-              disabledOnly,
-              enabledOnly,
-              targetNames: hasActiveDeleteFilters ? filteredDeleteTargetNames : undefined,
-              onResetFilterToAll: () => setFilter('all'),
-              onResetProblemOnly: () => setHealthFilter('all'),
-              onResetDisabledOnly: () => setEnabledFilter('all'),
-              onResetEnabledOnly: () => setEnabledFilter('all'),
-            })
-          }
+          onDelete={() => batchDelete(filteredDeleteTargetNames)}
         />
 
         <div className={styles.advancedFilters}>
@@ -1106,7 +1080,7 @@ export function AuthFilesPage() {
       <BatchActionBar
         selectionCount={selectedPageNames.length}
         selectablePageCount={selectablePageItems.length}
-        disableControls={disableControls}
+        disableControls={disableControls || deletingAll}
         batchStatusDisabled={batchStatusButtonsDisabled}
         onSelectPage={() => selectAllVisible(pageItems)}
         onInvertPage={() => invertVisibleSelection(pageItems)}
