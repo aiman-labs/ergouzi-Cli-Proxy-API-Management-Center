@@ -105,3 +105,9 @@ actually complete.
 The complete `v1.28.0..v1.29.2` candidate and retained contracts are recorded in
 `DEC-20261126-021` and the dated sync-history entry. Publication and production
 status do not advance until verified stage evidence is recorded.
+
+## 2026-12-23 release-delta candidate
+
+The complete `v1.29.3..v1.29.9` candidate and retained contracts are recorded in
+`DEC-20261223-024` and the dated sync-history entry (`W-038`). Commit, PR,
+review, merge, publication, and production deployment remain separate gates.

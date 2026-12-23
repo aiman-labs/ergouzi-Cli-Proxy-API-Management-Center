@@ -1,8 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import axios from 'axios';
 import type { Config } from '@/types';
 import { apiClient } from '@/services/api/client';
 import { LegacyBackendError } from '@/services/api/legacyBackendProbe';
+import { versionApi } from '@/services/api/version';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useConfigStore } from '@/stores/useConfigStore';
 
@@ -30,6 +31,9 @@ afterAll(() => {
   else Reflect.deleteProperty(globalThis, 'localStorage');
   if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
   else Reflect.deleteProperty(globalThis, 'window');
+});
+beforeEach(() => {
+  spies.push(spyOn(versionApi, 'detectRuntimeKind').mockResolvedValue('unknown'));
 });
 afterEach(() => {
   spies.splice(0).forEach((spy) => spy.mockRestore());

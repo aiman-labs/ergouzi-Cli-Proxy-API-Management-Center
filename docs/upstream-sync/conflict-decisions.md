@@ -637,3 +637,19 @@ are not new downstream-origin features. Cross-cutting auth/plugin/payload/config
 invariants above apply where those inherited paths interact with protected
 clusters; the full release delta and complete regression suite cover the broader
 integration. No new downstream feature ID or business root is introduced.
+
+## DEC-20261223-024: Reconcile upstream v1.29.9 with protected behavior
+
+Status: `decided`. Exact official delta: `v1.29.3` / `7e7f17f4953224cbd54953e0b6d1899f8a96bc0a` to `v1.29.9` / `98adea3111c90721ad458d7c9b547376e2829b9e` (25 commits / 167 paths).
+
+Adopt upstream v1.29.4 through v1.29.9 changes—including Prussian blue theme tokens (`--primary-solid`), SIWC/credential recovery prompts, Codex manual reset credits, Google Ultra SIWG OAuth and monthly quota parsing, ModelGo quick-fill provider, APIKEY.FUN endpoint updates, SystemPage model search/copy, routing session-affinity rebind policy (`routingSessionAffinityRebindOn`), multi-document YAML stream preservation, LAN discovery alignment, inbound request body limit, upstream TLS handshake timeout, SSE pre-first-token heartbeats, model catalog sources, and log filter/parse refactoring—while preserving all four protected Ergouzi feature clusters (`CPAMC-F001` through `CPAMC-F004`).
+
+Preserve fork-owned behavior across conflicted surfaces:
+- `src/styles/themes.scss` and `ToggleSwitch.module.scss`: adopt upstream Prussian blue tokens (`--primary-solid`, `--primary-solid-hover`) while retaining fork `--action-secondary-*` and `--switch-off-*` custom properties.
+- `src/features/authFiles/logic.ts`: retain fork search metadata fields (`note`, `authIndex`, `status`), `resolveAuthFileDeleteTargets` frozen-snapshot deletion, and `sortAuthFiles` re-export while adopting `normalizeQuotaProviderKey` and `matchesAuthFileSearchPrepared`.
+- `src/features/logs/LogsPage.tsx`: retain `home_ip` propagation (`logBuffer.requestLogHomeIpById[byRequestId]`) inside the upstream `useCallback` wrapper for `openErrorLog`.
+- `src/types/visualConfig.ts` and `src/hooks/useVisualConfig.ts`: retain fork `quotaAutoDisable*`, `quotaCapacity*`, and `routingCodex*PlanPriority` fields and exported standalone `parseVisualConfigValuesFromYaml`/`applyVisualConfigValuesToYaml` helpers while integrating upstream `routingSessionAffinityRebindOn`, `readConfigBoolean`, `validateConfigStream`/`splitConfigStream`, and `serializeConfigHead` multi-document tail preservation.
+- `src/i18n/locales/*.json`: structural three-way merge preserving all downstream fork keys with zero semantic key conflicts.
+- `tests/*`: keep 7 canonical config tabs (including fork `quota` tab), adopt upstream 9 connectivity anchors (`advertise-management` removed), and reflect 4 visible quick-fill partners (ModelGo, FennoAI, QiniuCloud, AiCodeMirror; APIKEY.FUN remains hidden) plus Kimi registration link.
+
+Keep single-file `management.html` build contract, hash routing, and v8 management API. New upstream capabilities (Google Ultra, ModelGo, credential recovery, SystemPage model search, routing rebind policy, catalog source editing) remain inherited upstream behavior, not new downstream feature IDs. Pair with compatible CPA release before production static refresh.

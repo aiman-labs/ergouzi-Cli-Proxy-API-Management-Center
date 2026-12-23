@@ -49,6 +49,7 @@ export type UseAuthFilesDataOptions = {
 };
 
 export type UseAuthFilesDataResult = {
+  filesRevision: number;
   files: AuthFileItem[];
   selectedFiles: Set<string>;
   selectionCount: number;
@@ -89,9 +90,11 @@ export type UseAuthFilesDataResult = {
 
 export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFilesDataResult {
   const { t } = useTranslation();
-  const { showNotification, showConfirmation } = useNotificationStore();
+  const showNotification = useNotificationStore((state) => state.showNotification);
+  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
   const onFilesMutated = options?.onFilesMutated;
 
+  const [filesRevision, setFilesRevision] = useState(-1);
   const [files, setFiles] = useState<AuthFileItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -231,6 +234,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       try {
         const data = await authFilesApi.list();
         if (!isCurrentRequest()) return; // 已被更新的请求/连接/变更取代
+        setFilesRevision(connectionRevision);
         setFiles(data?.files || []);
         setError('');
       } catch (err: unknown) {
@@ -598,6 +602,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
   );
 
   return {
+    filesRevision,
     files,
     selectedFiles,
     selectionCount,

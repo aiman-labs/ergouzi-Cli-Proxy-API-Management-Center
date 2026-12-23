@@ -32,6 +32,7 @@ const DERIVED_INFO_KEYS = [
   'runtimeOnly',
   'authIndex',
   'statusMessage',
+  'recovery',
   'modified',
   // Keep 'email': the raw backend key already matches camelCase, so omitting it would hide real data.
   'projectId',

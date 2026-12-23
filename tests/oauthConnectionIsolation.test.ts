@@ -81,11 +81,14 @@ function harness(path: string, name: string) {
     useAuthStore,
     apiClient: { getConnectionRevision: () => revision },
     useTranslation: () => ({ t: (key: string) => key }),
-    useNotificationStore: () => ({
-      showNotification: () => {
-        notifications++;
-      },
-    }),
+    useNotificationStore: (selector?: (state: { showNotification: () => void }) => unknown) => {
+      const store = {
+        showNotification: () => {
+          notifications++;
+        },
+      };
+      return selector ? selector(store) : store;
+    },
     vertexApi: { importCredential: request },
     pluginsApi: { list: request },
     createOAuthAttempts,

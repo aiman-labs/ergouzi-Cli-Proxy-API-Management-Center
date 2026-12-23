@@ -32,7 +32,7 @@ export function useVertexImport(options: {
 }) {
   const { isFocused, onCredentialAdded } = options;
   const { t } = useTranslation();
-  const { showNotification } = useNotificationStore();
+  const showNotification = useNotificationStore((state) => state.showNotification);
   const [vertex, setVertex] = useState<VertexImportState>({ location: '', loading: false });
   const attempts = useRef(
     createOAuthAttempts({

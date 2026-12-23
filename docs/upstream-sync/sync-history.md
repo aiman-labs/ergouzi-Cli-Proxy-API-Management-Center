@@ -1,5 +1,14 @@
 # Sync History
 
+## 2026-12-23 upstream v1.29.9 candidate (W-038)
+
+- Official baseline: `v1.29.3` / `7e7f17f4953224cbd54953e0b6d1899f8a96bc0a`; fixed target: `v1.29.9` / `98adea3111c90721ad458d7c9b547376e2829b9e`.
+- Complete release delta: 25 commits / 167 paths (+5612/-1543); binary-safe three-way application onto branch `sync/upstream-v1.29.9-20261223` from `origin/main` (`8d5b73d`). No unreleased upstream commits are included.
+- Decision: `DEC-20261223-024`; all four hybrid feature records (`CPAMC-F001`..`CPAMC-F004`) reconciled. Resolved 19 conflicted files (4 SCSS, 4 TS source, 4 test, 7 locale JSON via structural 3-way merge with zero semantic conflicts).
+- Verification (Bun 1.4.5): initial `bun test` reported 7 failures (opaque Claude cloak preservation missing in fork `updateKey`, `google-ultra` disabled-state classification, and 4 test-harness/fixture mismatches including `versionApi.detectRuntimeKind` in `legacyBackendProbe.test.ts`); all were corrected rather than counted as passes. Subsequent complete verification passed: `bun test` 2820 pass / 9 optional browser-harness skips / 0 fail across 256 files; `bun run type-check` passed (0 errors); `bun run lint` passed (0 errors, 8 inherited warnings); `bun run build` passed (`dist/index.html` single-file 4,336.20 kB); `git diff --check`, conflict marker scan, and `feature-contract.mjs` passed against `v1.29.3..v1.29.9` and `origin/main`.
+- Untested limits: 9 optional browser-harness tests skipped; local loopback browser pairing with CPA, pinned Bun 1.4.3 formal release build, real provider OAuth/quota writes, and production deployment were not executed.
+- Commit, push, PR creation, Codex review, merge, tag, release, and production deployment remain separate authorized gates. Upgrade compatible CPA before refreshing static `management.html`; preserve prior panel asset for rollback.
+
 ## 2026-12-02 v1.29.3-ergouzi.1 released (production not deployed)
 
 - PR38 merged as `4bb11ee830a9e628019d917ac2d16f445fa6de73`; tree `d92197ee48f115fa7527de8a4604fbbadb0c5593` equals reviewed candidate `b223a9ebcd05e83d055697e561ca3dc2541478c6`. Latest-head Codex review completed without findings, no inline threads; remote verify and feature-contract checks passed.
