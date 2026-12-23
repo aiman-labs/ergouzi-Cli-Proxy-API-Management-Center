@@ -1,6 +1,6 @@
 # Ergouzi CPAMC Upstream Sync
 
-Latest verified release: `v1.29.3-ergouzi.1` (2026-12-02); see [lifecycle record](sync-history.md#2026-12-02-v1293-ergouzi1-released-production-not-deployed). Source, artifact and release receipt are verified. This operation did not deploy production; private Ops owns the deployment handoff.
+Latest verified release: `v1.29.9-ergouzi.1` (2026-12-23); see [lifecycle record](sync-history.md#2026-12-23-v1299-ergouzi1-released). Source, artifact and release receipt are verified; private Ops owns production runtime and deployment records.
 
 功能开发先读 [Feature registry](../features/README.md) 和
 [功能索引](../features/registry.json)。同步前用两个明确的上游端点运行重叠分析；

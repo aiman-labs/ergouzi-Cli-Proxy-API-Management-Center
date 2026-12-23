@@ -1,5 +1,13 @@
 # Sync History
 
+## 2026-12-23 v1.29.9-ergouzi.1 released
+
+- PR40 merged as `0d9673ef96e1fa3928cdb15546251ef09e39af0c`; tree equals reviewed/tested candidate `6ac6d4fbcdf817994c493457e298ad2d8d2db4d7`. Remote CI `verify` and `feature-contract` checks passed.
+- Annotated tag and matching [GitHub Release](https://github.com/aiman-labs/ergouzi-Cli-Proxy-API-Management-Center/releases/tag/v1.29.9-ergouzi.1) published from validated `main`. Workflow `51356835401` succeeded with Bun 1.4.3 and exact version injection.
+- Public `management.html`: 4,336,196 bytes, SHA256 `d65d4b45548e2b216c394f8670a9525bd961ed18bb96e60fcccffe99688f56ae`. Anonymous download, GitHub digest, version marker (`v1.29.9-ergouzi.1`) and single-file contract verified.
+- Scope remains `CPAMC-F001`..`CPAMC-F004` / `DEC-20261223-024`. Local `bun test` 2820 pass / 9 optional browser-harness skips / 0 fail; `type-check`, `lint` (0 errors / 8 inherited warnings), and `build` passed.
+- Authorized static-only deployment and both internal stage receipts completed independently without restarting the CPA host; private Ops owns runtime, recovery and notification records. Real provider writes, browser session acceptance and sustained load remain unverified.
+
 ## 2026-12-23 upstream v1.29.9 candidate (W-038)
 
 - Official baseline: `v1.29.3` / `7e7f17f4953224cbd54953e0b6d1899f8a96bc0a`; fixed target: `v1.29.9` / `98adea3111c90721ad458d7c9b547376e2829b9e`.
