@@ -23,7 +23,12 @@ import type {
   PayloadParamValidationErrorCode,
 } from '@/types/visualConfig';
 import { DEFAULT_VISUAL_VALUES, isPayloadReplaceRole } from '@/types/visualConfig';
-import { parseConfigDocument } from '@/services/api/configYaml';
+import {
+  parseConfigDocument,
+  serializeConfigHead,
+  splitConfigStream,
+  validateConfigStream,
+} from '@/services/api/configYaml';
 import { assertConfigListsUnchanged, ConfigDraftConflictError } from '@/services/api/configPatch';
 import {
   ADDITION_FIELDS,
@@ -40,6 +45,8 @@ import {
   writeVisualServer,
   validateVisualServer,
 } from '@/features/config/visualConfigServer';
+import { assertPortable, prepareParents } from '@/features/config/visualYamlStructure';
+import { readConfigBoolean } from '@/features/config/visualConfigBoolean';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -1820,6 +1827,7 @@ function getNextDirtyFields(
       'routingCodexTeamPlanPriority',
       'routingSessionAffinity',
       'routingSessionAffinityTTL',
+      'routingSessionAffinityRebindOn',
     ] as Array<keyof VisualConfigValues>
   ).forEach(updateScalarDirty);
 
@@ -2053,6 +2061,9 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
   const quotaCapacityAlerts = asRecord(quotaAutoDisable?.['capacity-alerts']);
   const quotaCapacityPlans = asRecord(quotaCapacityAlerts?.plans);
   const routingCodexPlanPriorities = asRecord(routing?.['codex-plan-priorities']);
+  const rebindOn = String(routing?.['session-affinity-rebind-on'] ?? '')
+    .trim()
+    .toLowerCase();
   const newValues: VisualConfigValues = {
     ...readVisualAdditions(document),
     ...readVisualServer(document),
@@ -2060,15 +2071,18 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
     host: typeof v8Server?.['host'] === 'string' ? v8Server?.['host'] : '',
     port: String(v8Server?.['port'] ?? ''),
 
-    tlsEnable: Boolean(tls?.enable),
+    tlsEnable: readConfigBoolean(tls?.enable, false),
     tlsCert: typeof tls?.cert === 'string' ? tls.cert : '',
     tlsKey: typeof tls?.key === 'string' ? tls.key : '',
 
-    rmAllowRemote: Boolean(remoteManagement?.['allow-remote']),
+    rmAllowRemote: readConfigBoolean(remoteManagement?.['allow-remote'], false),
     rmSecretKey:
       typeof remoteManagement?.['secret-key'] === 'string' ? remoteManagement['secret-key'] : '',
-    rmDisableControlPanel: Boolean(remoteManagement?.['disable-control-panel']),
-    rmDisableAutoUpdatePanel: Boolean(remoteManagement?.['disable-auto-update-panel']),
+    rmDisableControlPanel: readConfigBoolean(remoteManagement?.['disable-control-panel'], false),
+    rmDisableAutoUpdatePanel: readConfigBoolean(
+      remoteManagement?.['disable-auto-update-panel'],
+      false
+    ),
     rmPanelRepo:
       typeof remoteManagement?.['panel-github-repository'] === 'string'
         ? remoteManagement['panel-github-repository']
@@ -2076,27 +2090,30 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
 
     authDir: typeof v8Oauth?.['auth-dir'] === 'string' ? v8Oauth?.['auth-dir'] : '',
     apiKeysText: parseApiKeysText(asRecord(parsed.access)?.['api-keys']),
-    pluginsEnabled: Boolean(plugins?.enabled),
+    pluginsEnabled: readConfigBoolean(plugins?.enabled, false),
     pluginStoreSources: parseStringList(plugins?.['store-sources']),
     pluginStoreAuth: parsePluginStoreAuthRules(plugins?.['store-auth']),
 
-    debug: Boolean(v8ObservabilityLogs?.['debug']),
-    commercialMode: Boolean(v8Server?.['commercial-mode']),
-    loggingToFile: Boolean(v8ObservabilityLogs?.['logging-to-file']),
+    debug: readConfigBoolean(v8ObservabilityLogs?.['debug'], false),
+    commercialMode: readConfigBoolean(v8Server?.['commercial-mode'], false),
+    loggingToFile: readConfigBoolean(v8ObservabilityLogs?.['logging-to-file'], false),
     logsMaxTotalSizeMb: String(v8ObservabilityLogs?.['logs-max-total-size-mb'] ?? ''),
     errorLogsMaxFiles: String(v8ObservabilityLogs?.['error-logs-max-files'] ?? ''),
-    usageStatisticsEnabled: Boolean(v8ObservabilityUsage?.['usage-statistics-enabled']),
+    usageStatisticsEnabled: readConfigBoolean(
+      v8ObservabilityUsage?.['usage-statistics-enabled'],
+      false
+    ),
     redisUsageQueueRetentionSeconds: String(
       v8ObservabilityUsage?.['redis-usage-queue-retention-seconds'] ?? ''
     ),
 
     proxyUrl: typeof v8Requests?.['proxy-url'] === 'string' ? v8Requests?.['proxy-url'] : '',
-    forceModelPrefix: Boolean(v8Routing?.['force-model-prefix']),
-    passthroughHeaders: Boolean(v8Requests?.['passthrough-headers']),
+    forceModelPrefix: readConfigBoolean(v8Routing?.['force-model-prefix'], false),
+    passthroughHeaders: readConfigBoolean(v8Requests?.['passthrough-headers'], false),
     requestRetry: String(v8RoutingRetry?.['request-retry'] ?? ''),
     maxRetryCredentials: String(v8RoutingRetry?.['max-retry-credentials'] ?? ''),
     maxRetryInterval: String(v8RoutingRetry?.['max-retry-interval'] ?? ''),
-    disableCooling: Boolean(v8RoutingCooldown?.['disable-cooling']),
+    disableCooling: readConfigBoolean(v8RoutingCooldown?.['disable-cooling'], false),
     disableImageGeneration: parseDisableImageGenerationMode(
       v8Multimedia?.['disable-image-generation']
     ),
@@ -2105,7 +2122,7 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
         ? v8Multimedia?.['gpt-image-2-base-model']
         : '',
     authAutoRefreshWorkers: String(v8Oauth?.['auth-auto-refresh-workers'] ?? ''),
-    wsAuth: Boolean(v8OauthProvidersAistudio?.['ws-auth'] ?? DEFAULT_VISUAL_VALUES.wsAuth),
+    wsAuth: readConfigBoolean(v8OauthProvidersAistudio?.['ws-auth'], DEFAULT_VISUAL_VALUES.wsAuth),
     antigravitySensitiveWordsReplace: parseSensitiveWordsReplace(
       antigravity?.['sensitive-words-replace']
     ),
@@ -2118,11 +2135,13 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
     ),
     antigravitySensitiveWords: parseStringList(antigravity?.['sensitive-words']),
     devinSensitiveWords: parseStringList(devin?.['sensitive-words']),
-    antigravitySignatureCacheEnabled: Boolean(
-      v8OauthProvidersAntigravity?.['signature-cache-enabled'] ?? true
+    antigravitySignatureCacheEnabled: readConfigBoolean(
+      v8OauthProvidersAntigravity?.['signature-cache-enabled'],
+      true
     ),
-    antigravitySignatureBypassStrict: Boolean(
-      v8OauthProvidersAntigravity?.['signature-bypass-strict']
+    antigravitySignatureBypassStrict: readConfigBoolean(
+      v8OauthProvidersAntigravity?.['signature-bypass-strict'],
+      false
     ),
 
     claudeHeaderUserAgent:
@@ -2142,7 +2161,10 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
       typeof claudeHeaderDefaults?.arch === 'string' ? claudeHeaderDefaults.arch : '',
     claudeHeaderTimeout:
       typeof claudeHeaderDefaults?.timeout === 'string' ? claudeHeaderDefaults.timeout : '',
-    claudeHeaderStabilizeDeviceProfile: Boolean(claudeHeaderDefaults?.['stabilize-device-profile']),
+    claudeHeaderStabilizeDeviceProfile: readConfigBoolean(
+      claudeHeaderDefaults?.['stabilize-device-profile'],
+      false
+    ),
     codexHeaderUserAgent:
       typeof codexHeaderDefaults?.['user-agent'] === 'string'
         ? codexHeaderDefaults['user-agent']
@@ -2152,9 +2174,12 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
         ? codexHeaderDefaults['beta-features']
         : '',
 
-    quotaAntigravityCredits: Boolean(v8OauthProvidersAntigravity?.['antigravity-credits'] ?? false),
-    quotaAutoDisableEnabled: Boolean(quotaAutoDisable?.enabled ?? false),
-    quotaAutoDisableAutoEnable: Boolean(quotaAutoDisable?.['auto-enable'] ?? true),
+    quotaAntigravityCredits: readConfigBoolean(
+      v8OauthProvidersAntigravity?.['antigravity-credits'] ?? antigravity?.['antigravity-credits'],
+      false
+    ),
+    quotaAutoDisableEnabled: readConfigBoolean(quotaAutoDisable?.enabled, false),
+    quotaAutoDisableAutoEnable: readConfigBoolean(quotaAutoDisable?.['auto-enable'], true),
     quotaAutoDisableScanIntervalSeconds: String(
       quotaAutoDisable?.['scan-interval-seconds'] ?? '600'
     ),
@@ -2210,11 +2235,14 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
     quotaAutoDisableProFiveHourCapacityAlertThreshold: String(
       quotaAutoDisable?.['pro-five-hour-capacity-alert-threshold'] ?? '0'
     ),
-    quotaCapacityAlertsEnabled: Boolean(
-      quotaCapacityAlerts?.enabled ??
+    quotaCapacityAlertsEnabled: readConfigBoolean(
+      quotaCapacityAlerts?.enabled,
       Number(quotaAutoDisable?.['pro-five-hour-capacity-alert-threshold'] ?? 0) > 0
     ),
-    quotaCapacitySnapshotsIncluded: Boolean(quotaCapacityAlerts?.['include-snapshots'] ?? true),
+    quotaCapacitySnapshotsIncluded: readConfigBoolean(
+      quotaCapacityAlerts?.['include-snapshots'],
+      true
+    ),
     quotaCapacityProFiveHourThreshold: quotaCapacityPlanValue(
       quotaCapacityPlans,
       'pro',
@@ -2252,12 +2280,14 @@ export function parseVisualConfigValuesFromYaml(yamlContent: string): VisualConf
       '0'
     ),
 
-    routingStrategy: routing?.strategy === 'fill-first' ? 'fill-first' : 'round-robin',
+    routingStrategy: parseRoutingStrategy(routing?.strategy),
     routingCodexProPlanPriority: routingCodexPlanPriorityValue(routingCodexPlanPriorities, 'pro'),
     routingCodexPlusPlanPriority: routingCodexPlanPriorityValue(routingCodexPlanPriorities, 'plus'),
     routingCodexTeamPlanPriority: routingCodexPlanPriorityValue(routingCodexPlanPriorities, 'team'),
-    routingSessionAffinity: Boolean(
-      routing?.['session-affinity'] ?? routing?.sessionAffinity ?? routing?.['sessionAffinity']
+    routingSessionAffinityRebindOn: rebindOn === 'quota' || rebindOn === 'never' ? rebindOn : 'any',
+    routingSessionAffinity: readConfigBoolean(
+      routing?.['session-affinity'] ?? routing?.sessionAffinity ?? routing?.['sessionAffinity'],
+      false
     ),
     routingSessionAffinityTTL:
       typeof routing?.['session-affinity-ttl'] === 'string'
@@ -2298,7 +2328,8 @@ export function applyVisualConfigValuesToYaml(
     throw new Error('Invalid payload.replace rules');
   const invalidRule = invalidOAuthRule(values.oauthErrorRules);
   if (invalidRule) throw invalidRule;
-  const doc = parseConfigDocument(currentYaml);
+  const { first, tail } = splitConfigStream(currentYaml);
+  const doc = parseConfigDocument(first);
   if (doc.errors.length) throw doc.errors[0];
   if (doc.contents && !isMap(doc.contents))
     throw new ConfigDraftConflictError([], 'unsafe_yaml_structure');
@@ -2325,7 +2356,12 @@ export function applyVisualConfigValuesToYaml(
       }
     });
   }
-  writeVisualAdditions(doc, values, dirtyFields);
+  if (dirtyFields.has('routingSessionAffinityRebindOn')) {
+    const path = ['routing', 'session-affinity-rebind-on'];
+    prepareParents(doc, ['routing'], true);
+    const old = doc.getIn(path, true);
+    if (!isAlias(old)) assertPortable(old, path);
+  }
   writeVisualServer(
     doc,
     values,
@@ -2334,6 +2370,7 @@ export function applyVisualConfigValuesToYaml(
     rebasedPayload?.serverYaml ?? baselineYaml,
     target === 'server'
   );
+  writeVisualAdditions(doc, values, dirtyFields);
   if (dirtyFields.has('oauthErrorRules')) {
     writeOAuthErrorRules(
       doc,
@@ -2370,6 +2407,7 @@ export function applyVisualConfigValuesToYaml(
       'disableCooling',
       'routingStrategy',
       'routingSessionAffinity',
+      'routingSessionAffinityRebindOn',
       'routingSessionAffinityTTL',
     ].some((field) => dirtyFields.has(field as keyof VisualConfigValues))
   ) {
@@ -2926,6 +2964,7 @@ export function applyVisualConfigValuesToYaml(
     dirtyFields.has('routingCodexPlusPlanPriority') ||
     dirtyFields.has('routingCodexTeamPlanPriority') ||
     dirtyFields.has('routingSessionAffinity') ||
+    dirtyFields.has('routingSessionAffinityRebindOn') ||
     dirtyFields.has('routingSessionAffinityTTL');
   if (routingDirty) {
     ensureMapInDoc(doc, ['routing']);
@@ -2965,6 +3004,12 @@ export function applyVisualConfigValuesToYaml(
 
     if (dirtyFields.has('routingSessionAffinity')) {
       setBooleanInDoc(doc, ['routing', 'session-affinity'], values.routingSessionAffinity);
+    }
+    if (dirtyFields.has('routingSessionAffinityRebindOn')) {
+      doc.setIn(
+        ['routing', 'session-affinity-rebind-on'],
+        values.routingSessionAffinityRebindOn
+      );
     }
     if (dirtyFields.has('routingSessionAffinityTTL')) {
       setStringInDoc(doc, ['routing', 'session-affinity-ttl'], values.routingSessionAffinityTTL);
@@ -3053,7 +3098,7 @@ export function applyVisualConfigValuesToYaml(
     deleteIfMapEmpty(doc, ['requests', 'payload']);
   }
 
-  const draftYaml = doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+  const draftYaml = serializeConfigHead(doc, first) + tail;
   if (target === 'server' && rebasedPayload && hasPayloadDirtyFields(dirtyFields)) {
     // The retained AST preserves local lineage, but must never silently replace a
     // list another client changed after recovery (including unknown model fields).
@@ -3104,8 +3149,10 @@ export function useVisualConfig() {
 
   const loadVisualValuesFromYaml = useCallback((yamlContent: string) => {
     try {
-      const newValues = parseVisualConfigValuesFromYaml(yamlContent);
-      dispatch({ type: 'load_success', values: newValues, yaml: yamlContent });
+      validateConfigStream(yamlContent);
+      const { first } = splitConfigStream(yamlContent);
+      const newValues = parseVisualConfigValuesFromYaml(first);
+      dispatch({ type: 'load_success', values: newValues, yaml: first });
       return { ok: true as const };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Invalid YAML';
@@ -3117,6 +3164,10 @@ export function useVisualConfig() {
   // Both documents are parsed before dispatch so a malformed draft cannot advance the baseline.
   const rebaseVisualValuesFromYaml = useCallback((serverYaml: string, draftYaml: string) => {
     try {
+      validateConfigStream(serverYaml);
+      validateConfigStream(draftYaml);
+      serverYaml = splitConfigStream(serverYaml).first;
+      draftYaml = splitConfigStream(draftYaml).first;
       const baseline = parseVisualConfigValuesFromYaml(serverYaml);
       const draft = parseVisualConfigValuesFromYaml(draftYaml);
       dispatch({ type: 'rebase_success', baseline, draft, draftYaml, serverYaml });

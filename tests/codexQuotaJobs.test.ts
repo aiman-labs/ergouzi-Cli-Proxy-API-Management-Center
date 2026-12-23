@@ -209,18 +209,30 @@ describe('Codex usage-only quota conversion', () => {
     }
   });
 
-  test('shows reset only for a known positive credit count', () => {
+  test('shows reset only for a known positive credit count with selectable credits', () => {
     const canResetQuota = CODEX_CONFIG.canResetQuota;
+    const selectableCredit = {
+      id: 'credit-1',
+      status: 'available',
+      expiresAt: '2030-01-01T00:00:00Z',
+    };
     const quota = {
       status: 'success' as const,
       windows: [],
-      rateLimitResetCredits: [],
-      rateLimitResetCreditsLoaded: false,
+      rateLimitResetCredits: [selectableCredit],
+      rateLimitResetCreditsLoaded: true,
       rateLimitResetCreditsError: '',
     };
 
     expect(canResetQuota?.({ ...quota, rateLimitResetCreditsAvailableCount: null })).toBe(false);
     expect(canResetQuota?.({ ...quota, rateLimitResetCreditsAvailableCount: 0 })).toBe(false);
+    expect(
+      canResetQuota?.({
+        ...quota,
+        rateLimitResetCredits: [],
+        rateLimitResetCreditsAvailableCount: 1,
+      })
+    ).toBe(false);
     expect(canResetQuota?.({ ...quota, rateLimitResetCreditsAvailableCount: 1 })).toBe(true);
   });
 
